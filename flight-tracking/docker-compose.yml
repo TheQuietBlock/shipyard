@@ -95,6 +95,11 @@ services:
       # --------------------------------------------------
       # GRAPHS1090 (Decoder and System Status Web Page) parameters:
       - GRAPHS1090_DARKMODE=true
+      # Reduce SD card writes: collectd RRDs in /run (tmpfs), flushed to disk every 6h
+      - GRAPHS1090_REDUCE_IO=true
+      - GRAPHS1090_REDUCE_IO_FLUSH_IVAL=6h
+      # Write range outline/state only when readsb exits
+      - READSB_WRITE_STATE_ONLY_ON_EXIT=true
       #
       # --------------------------------------------------
     volumes:
@@ -125,6 +130,8 @@ services:
       - VERBOSE_LOGGING=false
     tmpfs:
       - /var/log
+      # /run on tmpfs: s6 state and decoder JSON stay off the SD card
+      - /run:exec,size=64M
 
   # FlightAware.
   piaware:
@@ -143,6 +150,8 @@ services:
       - ALT=${FEEDER_ALT_M}m
     tmpfs:
       - /var/log
+      # /run on tmpfs: s6 state and decoder JSON stay off the SD card
+      - /run:exec,size=64M
 
   # AirNav Radar (formerly RadarBox). Feeds its MLAT results back into
   # ultrafeeder's mlathub so they show on the local map.
@@ -165,6 +174,8 @@ services:
       - DEBUG_LEVEL=0
     tmpfs:
       - /var/log
+      # /run on tmpfs: s6 state and decoder JSON stay off the SD card
+      - /run:exec,size=64M
 
   # Plane Finder.
   planefinder:
@@ -184,6 +195,8 @@ services:
       - SHARECODE=${PLANEFINDER_SHARECODE}
     tmpfs:
       - /var/log
+      # /run on tmpfs: s6 state and decoder JSON stay off the SD card
+      - /run:exec,size=64M
 
   watchtower:
     image: nickfedor/watchtower
@@ -200,7 +213,7 @@ services:
       - WATCHTOWER_SCHEDULE=0 0 4 * * *
 
   portainer_agent:
-    image: portainer/agent:2.45.1
+    image: portainer/agent:3.2.0
     container_name: portainer_agent
     restart: always
 
