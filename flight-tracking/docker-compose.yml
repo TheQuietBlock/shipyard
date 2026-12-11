@@ -95,6 +95,11 @@ services:
       # --------------------------------------------------
       # GRAPHS1090 (Decoder and System Status Web Page) parameters:
       - GRAPHS1090_DARKMODE=true
+      # Reduce SD card writes: collectd RRDs in /run (tmpfs), flushed to disk every 6h
+      - GRAPHS1090_REDUCE_IO=true
+      - GRAPHS1090_REDUCE_IO_FLUSH_IVAL=6h
+      # Write range outline/state only when readsb exits
+      - READSB_WRITE_STATE_ONLY_ON_EXIT=true
       #
       # --------------------------------------------------
     volumes:
