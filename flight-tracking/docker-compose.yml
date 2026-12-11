@@ -200,7 +200,7 @@ services:
       - WATCHTOWER_SCHEDULE=0 0 4 * * *
 
   portainer_agent:
-    image: portainer/agent:2.45.1
+    image: portainer/agent:3.0.1
     container_name: portainer_agent
     restart: always
 
