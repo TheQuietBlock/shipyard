@@ -11,7 +11,7 @@ x-logging: &default-logging
 services:
 
   ultrafeeder:
-    image: ghcr.io/sdr-enthusiasts/docker-adsb-ultrafeeder
+    image: ghcr.io/sdr-enthusiasts/docker-adsb-ultrafeeder:latest@sha256:b49daf7895105a976c7d87167b59852c344130832c5cd641c9e858a270fcb933
     container_name: ultrafeeder
     hostname: ultrafeeder
     restart: unless-stopped
@@ -114,7 +114,7 @@ services:
 
   # FlightRadar24. MLAT is deliberately off - see README.
   fr24:
-    image: ghcr.io/sdr-enthusiasts/docker-flightradar24:latest
+    image: ghcr.io/sdr-enthusiasts/docker-flightradar24:latest@sha256:876b92ef72061449d4935657f824a8964f15d0a78740233eefd010495ff24656
     container_name: fr24
     restart: unless-stopped
     logging: *default-logging
@@ -135,7 +135,7 @@ services:
 
   # FlightAware.
   piaware:
-    image: ghcr.io/sdr-enthusiasts/docker-piaware:latest
+    image: ghcr.io/sdr-enthusiasts/docker-piaware:latest@sha256:4023d74efe9158f0a9cdaf443a2ecc363345084c669be20e9facf8f5ede9636a
     container_name: piaware
     restart: unless-stopped
     logging: *default-logging
@@ -156,7 +156,7 @@ services:
   # AirNav Radar (formerly RadarBox). Feeds its MLAT results back into
   # ultrafeeder's mlathub so they show on the local map.
   airnavradar:
-    image: ghcr.io/sdr-enthusiasts/docker-airnavradar:latest
+    image: ghcr.io/sdr-enthusiasts/docker-airnavradar:latest@sha256:f94c703133fffe9a93f06b0659a202f615c56e7b956310f600b83e82dde925ef
     container_name: airnavradar
     restart: unless-stopped
     logging: *default-logging
@@ -179,7 +179,7 @@ services:
 
   # Plane Finder.
   planefinder:
-    image: ghcr.io/sdr-enthusiasts/docker-planefinder:latest
+    image: ghcr.io/sdr-enthusiasts/docker-planefinder:latest@sha256:468b79540596b63547b42f735a136f3c7d8344196a7f6ae119981be103eeee67
     container_name: planefinder
     restart: unless-stopped
     logging: *default-logging
@@ -199,7 +199,7 @@ services:
       - /run:exec,size=64M
 
   watchtower:
-    image: nickfedor/watchtower
+    image: nickfedor/watchtower:latest@sha256:9d46211c4dcdb089b8a7e5245feb4be86e5c7c8ea099c13366cbd73db46106b6
     container_name: watchtower
     restart: unless-stopped
     logging: *default-logging
@@ -216,7 +216,7 @@ services:
       - WATCHTOWER_SCHEDULE=0 0 4 * * *
 
   portainer_agent:
-    image: portainer/agent:3.2.0
+    image: portainer/agent:3.2.0@sha256:8ac0fe2c450afccae8e4d61faaf3fd2709b5dd89b1ceb1346c8228eba9239fdf
     container_name: portainer_agent
     restart: always
     logging: *default-logging

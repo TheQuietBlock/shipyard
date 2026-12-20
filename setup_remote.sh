@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 
 REPO_URL="git@github.com:TheQuietBlock/Shipyard.git"
-REPO_DIR="$HOME/git/Shipyard"
+REPO_DIR="$HOME/git/shipyard"
 STACK_DIR="$REPO_DIR/flight-tracking"
 
 echo "==> Cloning/updating repository in $REPO_DIR"
@@ -19,8 +19,8 @@ fi
 echo "==> Removing the retired web-hosting stack, if still running"
 # The nginx/cloudflared stack was removed from this repo. Tear down anything
 # left over from it so it does not keep running unmanaged.
-if [ -f "$HOME/git/Shipyard/web-hosting/docker-compose.yml" ]; then
-    docker compose -f "$HOME/git/Shipyard/web-hosting/docker-compose.yml" down || true
+if [ -f "$REPO_DIR/web-hosting/docker-compose.yml" ]; then
+    docker compose -f "$REPO_DIR/web-hosting/docker-compose.yml" down || true
 fi
 if docker ps -q --filter 'name=^cloudflared$' | grep -q .; then
     docker rm -f cloudflared || true

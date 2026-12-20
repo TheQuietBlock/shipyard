@@ -82,7 +82,7 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 with every key blank. On the Pi:
 
 ```bash
-cd ~/git/Shipyard/flight-tracking && cp temp.env .env
+cd ~/git/shipyard/flight-tracking && cp temp.env .env
 ```
 
 Then fill it in. `.env` is git-ignored; `temp.env` is not, so never put real
@@ -133,7 +133,7 @@ Then open the map at `http://<pi-address>:8080`.
 ## 🤖 Remote setup
 
 [setup_remote.sh](setup_remote.sh) provisions the Pi from scratch: it clones this
-repo to `~/git/Shipyard`, installs `~/update_shipyard.sh` for manual reviewed
+repo to `~/git/shipyard`, installs `~/update_shipyard.sh` for manual reviewed
 updates (removing any old unattended cronjob), and runs the first deployment.
 
 Download, inspect, and run it **on the Pi**:
@@ -154,9 +154,10 @@ into place before or after the first run.
 ├── flight-tracking/
 │   ├── docker-compose.yml     # The whole stack
 │   ├── 60-rtl-sdr.rules       # RTL-SDR udev rules
+│   ├── update-pins.sh         # Re-pin images to newest digests
 │   ├── temp.env               # Config template (committed, keys blank)
 │   └── .env                   # Your config (git-ignored, cp from temp.env)
-├── setup_remote.sh            # Pi provisioning + auto-update cronjob
+├── setup_remote.sh            # Pi provisioning + manual update script
 └── README.md
 ```
 
@@ -176,7 +177,7 @@ docker compose logs -f piaware
   `FEEDER_LAT`/`FEEDER_LONG` are set; an unset location breaks MLAT.
 - **Empty environment variables** — Compose reads `.env` from the directory you
   run it in, so run `docker compose` from inside `flight-tracking/`.
-- **Auto-update log** — `~/update_shipyard.log` on the Pi.
+- **Updating** — review changes, then run `~/update_shipyard.sh` on the Pi (no cronjob; updates are manual).
 
 ## 💾 microSD wear
 
@@ -224,9 +225,22 @@ Upstream ships no hardening keys, so what is here is this repo's own:
 - `/proc/diskstats` is mounted read-only.
 - No reverse proxy or TLS termination in this repo — everything is LAN-only.
 
-Worth knowing: the feeder and watchtower images still use floating tags
-(`:latest` or untagged); consider pinning digests if you want fully
-reproducible deployments.
+- Every image is pinned by digest (`repo:tag@sha256:...`), so
+  `docker compose pull` never deploys an unreviewed image. The feeder images
+  publish no version tags, so a digest is the only reliable pin.
+
+### Applying security updates
+
+```bash
+cd ~/git/shipyard/flight-tracking
+./update-pins.sh          # re-resolve each tag to its newest digest
+git diff                  # review what changed
+git commit -am "chore: bump image digests" && git push
+~/update_shipyard.sh      # deploy
+```
+
+Because images are pinned, `watchtower` (monitor-only) no longer flags
+updates — run `update-pins.sh` periodically instead.
 
 ## 📚 Resources
 
