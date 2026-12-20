@@ -2,6 +2,7 @@
 # Provisions this Raspberry Pi as the Shipyard ADS-B host.
 # Single-node docker compose deployment - no Swarm.
 set -euo pipefail
+umask 077
 
 REPO_URL="git@github.com:TheQuietBlock/Shipyard.git"
 REPO_DIR="$HOME/git/Shipyard"
@@ -25,7 +26,7 @@ if docker ps -q --filter 'name=^cloudflared$' | grep -q .; then
     docker rm -f cloudflared || true
 fi
 
-echo "==> Installing daily update script at $HOME/update_shipyard.sh"
+echo "==> Installing manual update script at $HOME/update_shipyard.sh"
 cat << EOF > "$HOME/update_shipyard.sh"
 #!/bin/bash
 set -euo pipefail
@@ -37,16 +38,20 @@ docker system prune -f
 EOF
 chmod +x "$HOME/update_shipyard.sh"
 
-echo "==> Registering daily cronjob (03:00)"
+echo "==> Note: unattended daily git-pull cronjob is no longer registered."
+echo "    Review changes and run $HOME/update_shipyard.sh manually to update."
+# Remove any previously installed unattended update cronjob.
 (crontab -l 2>/dev/null | grep -v 'update_shipyard.sh' || true) | crontab -
-(crontab -l 2>/dev/null; echo "0 3 * * * $HOME/update_shipyard.sh >> $HOME/update_shipyard.log 2>&1") | crontab -
 
 echo "==> Checking configuration"
 if [ ! -f "$STACK_DIR/.env" ]; then
     cp "$STACK_DIR/temp.env" "$STACK_DIR/.env"
-    echo "WARNING: no .env found - seeded one from temp.env."
+    chmod 600 "$STACK_DIR/.env"
+    echo "WARNING: no .env found - seeded one from temp.env (mode 600)."
     echo "         Edit $STACK_DIR/.env and fill in the keys, then re-run"
     echo "         ~/update_shipyard.sh. Feeders will not connect until you do."
+else
+    chmod 600 "$STACK_DIR/.env"
 fi
 
 echo "==> Installing RTL-SDR udev rules"

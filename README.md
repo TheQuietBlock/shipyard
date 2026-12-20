@@ -19,8 +19,8 @@ All services live in a single stack: [flight-tracking/docker-compose.yml](flight
 | `piaware` | `sdr-enthusiasts/docker-piaware` | FlightAware feeder |
 | `airnavradar` | `sdr-enthusiasts/docker-airnavradar` | AirNav Radar (ex-RadarBox) feeder |
 | `planefinder` | `sdr-enthusiasts/docker-planefinder` | Plane Finder feeder |
-| `portainer` | `portainer/portainer-ee` | Container management UI |
-| `watchtower` | `nickfedor/watchtower` | Automatic image updates + cleanup |
+| `portainer_agent` | `portainer/agent:3.2.0` | Portainer remote management agent |
+| `watchtower` | `nickfedor/watchtower` | Monitor-only image update checks |
 
 ### Ports
 
@@ -29,7 +29,7 @@ All services live in a single stack: [flight-tracking/docker-compose.yml](flight
 | `8080` | Ultrafeeder web interface (TAR1090 map, graphs1090) |
 | `8754` | FlightRadar24 feeder status |
 | `30053` | Plane Finder web UI |
-| `9443` | Portainer UI (HTTPS) |
+| `9001` | Portainer Agent (restrict via firewall to Portainer server IP) |
 
 Only `ultrafeeder` touches the SDR. Every other feeder pulls from it over Beast
 on the Compose network, so one dongle serves all of them.
@@ -133,13 +133,15 @@ Then open the map at `http://<pi-address>:8080`.
 ## 🤖 Remote setup
 
 [setup_remote.sh](setup_remote.sh) provisions the Pi from scratch: it clones this
-repo to `~/git/Shipyard`, installs `~/update_shipyard.sh`, registers a daily
-cronjob at 03:00 that pulls and redeploys, and runs the first deployment.
+repo to `~/git/Shipyard`, installs `~/update_shipyard.sh` for manual reviewed
+updates (removing any old unattended cronjob), and runs the first deployment.
 
-Run it **on the Pi**:
+Download, inspect, and run it **on the Pi**:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TheQuietBlock/Shipyard/main/setup_remote.sh | bash
+curl -fsSLO https://raw.githubusercontent.com/TheQuietBlock/Shipyard/main/setup_remote.sh
+less setup_remote.sh
+bash setup_remote.sh
 ```
 
 The script will not overwrite an existing `flight-tracking/.env` — copy yours
@@ -207,20 +209,24 @@ USB stick — that is a bigger win than any of the tuning above.
 
 Upstream ships no hardening keys, so what is here is this repo's own:
 
-- `no-new-privileges:true` on all five feeder containers.
-- Portainer exposes only `9443` (HTTPS). Its plain-HTTP `9000` and the unused
-  Edge agent port `8000` are not published — `9000` was an unencrypted admin
-  interface on the LAN.
-- Portainer and Watchtower mount `/var/run/docker.sock`, which is equivalent to
-  root on this host. That is inherent to what they do; keep both off the public
-  internet.
+- `no-new-privileges:true` and capped `json-file` logging on all services
+  (including `watchtower` and `portainer_agent`).
+- `portainer_agent` exposes port `9001` only (configured via external
+  `/etc/portainer-agent/agent.env`). Restrict `9001` at the host firewall to
+  the Portainer server IP only.
+- `portainer_agent` and `watchtower` mount `/var/run/docker.sock`, which is
+  equivalent to root on this host. That is inherent to what they do; keep both
+  off the public internet.
+- `watchtower` runs with `WATCHTOWER_MONITOR_ONLY=true` and `UPDATE_TAR1090=false`
+  so updates do not execute silently without review.
+- `setup_remote.sh` sets `umask 077`, enforces `chmod 600` on `.env`, and no
+  longer installs an unattended daily `git pull` cronjob.
 - `/proc/diskstats` is mounted read-only.
 - No reverse proxy or TLS termination in this repo — everything is LAN-only.
 
-Worth knowing: all images are pulled by floating tag (`:latest` or untagged)
-and Watchtower auto-updates them nightly, so an upstream compromise reaches
-this host without review. That is the normal trade for unattended patching, but
-it is a trade.
+Worth knowing: the feeder and watchtower images still use floating tags
+(`:latest` or untagged); consider pinning digests if you want fully
+reproducible deployments.
 
 ## 📚 Resources
 

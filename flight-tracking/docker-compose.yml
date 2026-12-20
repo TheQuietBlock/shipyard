@@ -75,7 +75,7 @@ services:
       #
       # --------------------------------------------------
       # TAR1090 (Map Web Page) parameters:
-      - UPDATE_TAR1090=true
+      - UPDATE_TAR1090=false
       - TAR1090_DEFAULTCENTERLAT=${FEEDER_LAT}
       - TAR1090_DEFAULTCENTERLON=${FEEDER_LONG}
       - TAR1090_MESSAGERATEINTITLE=true
@@ -203,12 +203,15 @@ services:
     container_name: watchtower
     restart: unless-stopped
     logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - TZ=${FEEDER_TZ}
       - WATCHTOWER_CLEANUP=true
       - WATCHTOWER_INCLUDE_RESTARTING=true
+      - WATCHTOWER_MONITOR_ONLY=true
       - WATCHTOWER_NO_STARTUP_MESSAGE=true
       - WATCHTOWER_SCHEDULE=0 0 4 * * *
 
@@ -216,6 +219,9 @@ services:
     image: portainer/agent:3.2.0
     container_name: portainer_agent
     restart: always
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
 
     ports:
       - "9001:9001"
@@ -229,6 +235,3 @@ services:
 
     networks:
       - default
-
-volumes:
-  portainer_data:
