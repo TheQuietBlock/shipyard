@@ -23,7 +23,10 @@ grep -oE '^\s*image:\s*\S+' "$COMPOSE" | awk '{print $2}' | sort -u | while read
     fi
     new="$tagged@$digest"
     if [ "$ref" != "$new" ]; then
-        sed -i "s|image: ${ref}\$|image: ${new}|" "$COMPOSE"
+        # Escape regex metacharacters (dots, brackets, the | delimiter, ...)
+        # so the old ref is matched literally, not as a pattern.
+        ref_re=$(printf '%s' "$ref" | sed 's/[][\.*^$|/]/\\&/g')
+        sed -i "s|image: ${ref_re}\$|image: ${new}|" "$COMPOSE"
         echo "    updated -> $digest"
     else
         echo "    unchanged"
