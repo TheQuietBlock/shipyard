@@ -219,3 +219,39 @@ services:
       - /var/log
       # /run on tmpfs: s6 state and decoder JSON stay off the SD card
       - /run:exec,size=64M
+
+  # Planefence: lists aircraft that pass close to the station.
+  # Everything it writes lives in tmpfs to spare the microSD card, so its
+  # history is lost when the container is recreated.
+  planefence:
+    image: ghcr.io/sdr-enthusiasts/docker-planefence:latest@sha256:8e868687dced717c04d8c4c63a4c79621beb9ea3e4c7bdee6a81804f8f76958e
+    container_name: planefence
+    hostname: planefence
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    <<: *feeder-caps
+    mem_limit: 1g
+    pids_limit: 256
+    # Planefence needs a writable config, so copy the read-only one into tmpfs.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - cp /planefence.config /usr/share/planefence/persist/planefence.config && exec /init
+    ports:
+      # Port 9999 (settings page, no login) is deliberately not published.
+      - 8088:80
+    environment:
+      - TZ=${FEEDER_TZ}
+      - LOGLEVEL=ERROR
+      - FEEDER_LAT=${FEEDER_LAT}
+      - FEEDER_LONG=${FEEDER_LONG}
+    volumes:
+      - ./planefence.config:/planefence.config:ro
+    tmpfs:
+      - /usr/share/planefence/persist:size=128M
+      - /usr/share/planefence/html:exec,size=320M
+      - /run:exec,size=128M
+      - /tmp:size=128M
+      - /var/log:size=16M
