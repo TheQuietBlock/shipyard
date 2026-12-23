@@ -19,6 +19,7 @@ All services live in a single stack: [flight-tracking/docker-compose.yml](flight
 | `piaware` | `sdr-enthusiasts/docker-piaware` | FlightAware feeder |
 | `airnavradar` | `sdr-enthusiasts/docker-airnavradar` | AirNav Radar (ex-RadarBox) feeder |
 | `planefinder` | `sdr-enthusiasts/docker-planefinder` | Plane Finder feeder |
+| `planefence` | `sdr-enthusiasts/docker-planefence` | Web page listing aircraft that pass nearby |
 
 ### Ports
 
@@ -27,6 +28,7 @@ All services live in a single stack: [flight-tracking/docker-compose.yml](flight
 | `8080` | Ultrafeeder web interface (TAR1090 map, graphs1090) |
 | `8754` | FlightRadar24 feeder status |
 | `30053` | Plane Finder web UI |
+| `8088` | Planefence web page |
 
 Only `ultrafeeder` touches the SDR. Every other feeder pulls from it over Beast
 on the Compose network, so one dongle serves all of them.
@@ -110,6 +112,17 @@ docker compose logs airnavradar | grep -i key
 
 Paste it into `.env` and `docker compose up -d airnavradar` again.
 
+### Planefence
+
+[flight-tracking/planefence.config](flight-tracking/planefence.config) sets the
+radius, altitude and units. The location comes from `.env`. After a change:
+
+```bash
+docker compose up -d --force-recreate planefence
+```
+
+History is kept in memory only, so recreating the container clears it.
+
 ## 🚀 Running
 
 ```bash
@@ -150,6 +163,7 @@ into place before or after the first run.
 .
 ├── flight-tracking/
 │   ├── docker-compose.yml     # The whole stack
+│   ├── planefence.config      # Planefence settings (no location in here)
 │   ├── 60-rtl-sdr.rules       # RTL-SDR udev rules
 │   ├── update-pins.sh         # Re-pin images to newest digests
 │   ├── temp.env               # Config template (committed, keys blank)
