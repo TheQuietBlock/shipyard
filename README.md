@@ -19,7 +19,6 @@ All services live in a single stack: [flight-tracking/docker-compose.yml](flight
 | `piaware` | `sdr-enthusiasts/docker-piaware` | FlightAware feeder |
 | `airnavradar` | `sdr-enthusiasts/docker-airnavradar` | AirNav Radar (ex-RadarBox) feeder |
 | `planefinder` | `sdr-enthusiasts/docker-planefinder` | Plane Finder feeder |
-| `portainer_agent` | `portainer/agent:3.2.0` | Portainer remote management agent |
 
 ### Ports
 
@@ -28,7 +27,6 @@ All services live in a single stack: [flight-tracking/docker-compose.yml](flight
 | `8080` | Ultrafeeder web interface (TAR1090 map, graphs1090) |
 | `8754` | FlightRadar24 feeder status |
 | `30053` | Plane Finder web UI |
-| `9001` | Portainer Agent (restrict via firewall to Portainer server IP) |
 
 Only `ultrafeeder` touches the SDR. Every other feeder pulls from it over Beast
 on the Compose network, so one dongle serves all of them.
@@ -216,23 +214,13 @@ Upstream ships no hardening keys, so what is here is this repo's own:
 
 - `no-new-privileges:true` and capped `json-file` logging (5m × 2) on all services.
 - `cap_drop: [ALL]` everywhere. The s6-based feeders add back only `CHOWN`,
-  `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID` and `KILL`; `portainer_agent`
-  needs none.
+  `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID` and `KILL`.
 - `mem_limit` and `pids_limit` on every service (tmpfs mounts count against
   the memory limit, so ultrafeeder gets 1g).
 - `read_only` is deliberately not set: every feeder writes its config into
-  `/etc` at start-up, and the Portainer agent writes its TLS cert next to its
-  binary. Both fail on a read-only root filesystem.
-- The feeder images ship their own `HEALTHCHECK`; the agent image has no shell,
-  so it has none.
-- `portainer_agent` exposes port `9001` only (configured via external
-  `/etc/portainer-agent/agent.env`). Restrict `9001` at the host firewall to
-  the Portainer server IP only.
-- `portainer_agent` runs on its own `agent` network, so the feeder containers
-  cannot reach its API.
-- `portainer_agent` mounts `/var/run/docker.sock`, which is equivalent to root
-  on this host. That is inherent to what it does; keep it off the public
-  internet.
+  `/etc` at start-up and fails on a read-only root filesystem.
+- The feeder images ship their own `HEALTHCHECK`.
+- No container mounts the Docker socket.
 - There is no watchtower: images are digest-pinned and updated by hand with
   `update-pins.sh`, so an always-on container holding the Docker socket added
   risk for no benefit. `UPDATE_TAR1090=false` keeps ultrafeeder from

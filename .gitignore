@@ -7,9 +7,6 @@ docker-compose.override.yml
 .env.*
 .envrc
 
-# Portainer volumes or data (if local bind mounts, NOT container data on named volumes)
-portainer_data/
-
 # Ignore local configuration files
 config/
 work/
