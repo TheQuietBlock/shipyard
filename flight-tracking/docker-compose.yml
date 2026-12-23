@@ -31,7 +31,7 @@ services:
     mem_limit: 1g
     pids_limit: 512
     device_cgroup_rules:
-      - 'c 189:* rwm'
+      - 'c 189:* rw'
     ports:
       - 8080:80               # to expose the web interface
     environment:
@@ -247,5 +247,10 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - /var/lib/docker/volumes:/var/lib/docker/volumes
 
+    # Own network: the feeders must not be able to reach the agent API, which
+    # is root-equivalent on this host through the Docker socket.
     networks:
-      - default
+      - agent
+
+networks:
+  agent:
