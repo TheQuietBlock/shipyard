@@ -20,7 +20,6 @@ All services live in a single stack: [flight-tracking/docker-compose.yml](flight
 | `airnavradar` | `sdr-enthusiasts/docker-airnavradar` | AirNav Radar (ex-RadarBox) feeder |
 | `planefinder` | `sdr-enthusiasts/docker-planefinder` | Plane Finder feeder |
 | `portainer_agent` | `portainer/agent:3.2.0` | Portainer remote management agent |
-| `watchtower` | `nickfedor/watchtower` | Monitor-only image update checks |
 
 ### Ports
 
@@ -72,7 +71,7 @@ in FR24's docs refers to their own `fr24feed.ini` on a bare-metal install.
 Install the udev rules so the dongle is accessible without root:
 
 ```bash
-sudo cp flight-tracking/60-rtl-sdr.rules /etc/udev/rules.d/
+sudo install -o root -g root -m 0644 flight-tracking/60-rtl-sdr.rules /etc/udev/rules.d/60-rtl-sdr.rules
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
@@ -210,16 +209,27 @@ USB stick — that is a bigger win than any of the tuning above.
 
 Upstream ships no hardening keys, so what is here is this repo's own:
 
-- `no-new-privileges:true` and capped `json-file` logging on all services
-  (including `watchtower` and `portainer_agent`).
+- `no-new-privileges:true` and capped `json-file` logging (5m × 2) on all services.
+- `cap_drop: [ALL]` everywhere. The s6-based feeders add back only `CHOWN`,
+  `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID` and `KILL`; `portainer_agent`
+  needs none.
+- `mem_limit` and `pids_limit` on every service (tmpfs mounts count against
+  the memory limit, so ultrafeeder gets 1g).
+- `read_only` is deliberately not set: every feeder writes its config into
+  `/etc` at start-up, and the Portainer agent writes its TLS cert next to its
+  binary. Both fail on a read-only root filesystem.
+- The feeder images ship their own `HEALTHCHECK`; the agent image has no shell,
+  so it has none.
 - `portainer_agent` exposes port `9001` only (configured via external
   `/etc/portainer-agent/agent.env`). Restrict `9001` at the host firewall to
   the Portainer server IP only.
-- `portainer_agent` and `watchtower` mount `/var/run/docker.sock`, which is
-  equivalent to root on this host. That is inherent to what they do; keep both
-  off the public internet.
-- `watchtower` runs with `WATCHTOWER_MONITOR_ONLY=true` and `UPDATE_TAR1090=false`
-  so updates do not execute silently without review.
+- `portainer_agent` mounts `/var/run/docker.sock`, which is equivalent to root
+  on this host. That is inherent to what it does; keep it off the public
+  internet.
+- There is no watchtower: images are digest-pinned and updated by hand with
+  `update-pins.sh`, so an always-on container holding the Docker socket added
+  risk for no benefit. `UPDATE_TAR1090=false` keeps ultrafeeder from
+  self-updating its web UI.
 - `setup_remote.sh` sets `umask 077`, enforces `chmod 600` on `.env`, and no
   longer installs an unattended daily `git pull` cronjob.
 - `/proc/diskstats` is mounted read-only.
@@ -235,14 +245,15 @@ Upstream ships no hardening keys, so what is here is this repo's own:
 cd ~/git/shipyard/flight-tracking
 ./update-pins.sh          # re-resolve each tag to its newest digest
 git diff                  # review what changed
-git commit -am "chore: bump image digests" && git push
+git switch -c chore/bump-image-digests
+git commit -am "chore: bump image digests" && git push -u origin HEAD
+# open a PR titled "[PAT] Bump image digests", merge it, then:
+git switch main && git pull --ff-only && git fetch --prune
 ~/update_shipyard.sh      # deploy
 ```
 
-Because images are pinned, `watchtower` (monitor-only) no longer flags
-updates — run `update-pins.sh` periodically instead.
+Nothing checks for updates automatically — run `update-pins.sh` periodically.
 
 ## 📚 Resources
 
 - [docker-adsb-ultrafeeder](https://github.com/sdr-enthusiasts/docker-adsb-ultrafeeder)
-- [Watchtower](https://containrrr.dev/watchtower/)
