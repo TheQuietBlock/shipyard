@@ -138,7 +138,7 @@ services:
     ports:
       - 8754:8754
     environment:
-      - TZ=${FEEDER_TZ}
+      # No TZ: fr24feed requires GMT and ignores it.
       - BEASTHOST=ultrafeeder
       - FR24KEY=${FR24_SHARING_KEY}
       - MLAT=no
@@ -163,9 +163,7 @@ services:
       - TZ=${FEEDER_TZ}
       - BEASTHOST=ultrafeeder
       - FEEDER_ID=${FLIGHTAWARE_FEEDER_ID}
-      - LAT=${FEEDER_LAT}
-      - LON=${FEEDER_LONG}
-      - ALT=${FEEDER_ALT_M}m
+      # Location comes from the FlightAware My ADS-B page, not from here.
     tmpfs:
       - /var/log
       # /run on tmpfs: s6 state and decoder JSON stay off the SD card
