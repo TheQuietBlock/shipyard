@@ -22,6 +22,15 @@ services:
   ultrafeeder:
     image: ghcr.io/sdr-enthusiasts/docker-adsb-ultrafeeder:latest@sha256:a49da244b5eb53848c84af542e0587d87f3800776f7471d90af20b0de46a4de8
     container_name: ultrafeeder
+    # One network per consumer: each reaches ultrafeeder, but not the others.
+    # gw_priority fixes which network carries ultrafeeder's own internet traffic.
+    networks:
+      fr24:
+        gw_priority: 1
+      piaware:
+      airnavradar:
+      planefinder:
+      planefence:
     hostname: ultrafeeder
     restart: unless-stopped
     logging: *default-logging
@@ -128,6 +137,8 @@ services:
   fr24:
     image: ghcr.io/sdr-enthusiasts/docker-flightradar24:latest@sha256:876b92ef72061449d4935657f824a8964f15d0a78740233eefd010495ff24656
     container_name: fr24
+    networks:
+      - fr24
     restart: unless-stopped
     logging: *default-logging
     security_opt:
@@ -152,6 +163,8 @@ services:
   piaware:
     image: ghcr.io/sdr-enthusiasts/docker-piaware:latest@sha256:4023d74efe9158f0a9cdaf443a2ecc363345084c669be20e9facf8f5ede9636a
     container_name: piaware
+    networks:
+      - piaware
     restart: unless-stopped
     logging: *default-logging
     security_opt:
@@ -174,6 +187,8 @@ services:
   airnavradar:
     image: ghcr.io/sdr-enthusiasts/docker-airnavradar:latest@sha256:f94c703133fffe9a93f06b0659a202f615c56e7b956310f600b83e82dde925ef
     container_name: airnavradar
+    networks:
+      - airnavradar
     restart: unless-stopped
     logging: *default-logging
     security_opt:
@@ -200,6 +215,8 @@ services:
   planefinder:
     image: ghcr.io/sdr-enthusiasts/docker-planefinder:latest@sha256:468b79540596b63547b42f735a136f3c7d8344196a7f6ae119981be103eeee67
     container_name: planefinder
+    networks:
+      - planefinder
     restart: unless-stopped
     logging: *default-logging
     security_opt:
@@ -226,6 +243,8 @@ services:
   planefence:
     image: ghcr.io/sdr-enthusiasts/docker-planefence:latest@sha256:8e868687dced717c04d8c4c63a4c79621beb9ea3e4c7bdee6a81804f8f76958e
     container_name: planefence
+    networks:
+      - planefence
     hostname: planefence
     restart: unless-stopped
     logging: *default-logging
@@ -260,3 +279,10 @@ services:
       - /run:exec,size=128M
       - /tmp:size=128M
       - /var/log:size=16M
+
+networks:
+  fr24:
+  piaware:
+  airnavradar:
+  planefinder:
+  planefence:

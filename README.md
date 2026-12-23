@@ -30,8 +30,9 @@ All services live in a single stack: [flight-tracking/docker-compose.yml](flight
 | `30053` | Plane Finder web UI |
 | `8088` | Planefence web page |
 
-Only `ultrafeeder` touches the SDR. Every other feeder pulls from it over Beast
-on the Compose network, so one dongle serves all of them.
+Only `ultrafeeder` touches the SDR. Every other feeder pulls from it over Beast,
+so one dongle serves all of them. Each feeder has its own Docker network with
+only `ultrafeeder` in it, so the feeders cannot reach each other.
 
 ### Who gets fed how
 
@@ -235,6 +236,8 @@ Upstream ships no hardening keys, so what is here is this repo's own:
   `/etc` at start-up and fails on a read-only root filesystem.
 - The feeder images ship their own `HEALTHCHECK`.
 - No container mounts the Docker socket.
+- Each feeder is on its own network, shared only with `ultrafeeder`. Blocking
+  containers from the LAN is done in the host firewall (`DOCKER-USER`).
 - There is no watchtower: images are digest-pinned and updated by hand with
   `update-pins.sh`, so an always-on container holding the Docker socket added
   risk for no benefit. `UPDATE_TAR1090=false` keeps ultrafeeder from
