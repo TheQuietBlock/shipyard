@@ -1,8 +1,8 @@
 # Shipyard
 
 Docker Compose setup for a single Raspberry Pi 5 running an ADS-B flight tracking
-station. It feeds FlightRadar24 and FlightAware, and serves a local map and
-system graphs.
+station. It feeds FlightRadar24, FlightAware, AirNav Radar, Plane Finder and
+several community aggregators, and serves a local map and system graphs.
 
 Built on the excellent images from [sdr-enthusiasts](https://github.com/sdr-enthusiasts).
 
@@ -19,7 +19,6 @@ All services live in a single stack: [flight-tracking/docker-compose.yml](flight
 | `piaware` | `sdr-enthusiasts/docker-piaware` | FlightAware feeder |
 | `airnavradar` | `sdr-enthusiasts/docker-airnavradar` | AirNav Radar (ex-RadarBox) feeder |
 | `planefinder` | `sdr-enthusiasts/docker-planefinder` | Plane Finder feeder |
-| `portainer_agent` | `portainer/agent:3.2.0` | Portainer remote management agent |
 
 ### Ports
 
@@ -28,7 +27,6 @@ All services live in a single stack: [flight-tracking/docker-compose.yml](flight
 | `8080` | Ultrafeeder web interface (TAR1090 map, graphs1090) |
 | `8754` | FlightRadar24 feeder status |
 | `30053` | Plane Finder web UI |
-| `9001` | Portainer Agent (restrict via firewall to Portainer server IP) |
 
 Only `ultrafeeder` touches the SDR. Every other feeder pulls from it over Beast
 on the Compose network, so one dongle serves all of them.
@@ -81,7 +79,7 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 with every key blank. On the Pi:
 
 ```bash
-cd ~/git/shipyard/flight-tracking && cp temp.env .env
+cd ~/git/shipyard/flight-tracking && install -m 600 temp.env .env
 ```
 
 Then fill it in. `.env` is git-ignored; `temp.env` is not, so never put real
@@ -138,7 +136,7 @@ updates (removing any old unattended cronjob), and runs the first deployment.
 Download, inspect, and run it **on the Pi**:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/TheQuietBlock/Shipyard/main/setup_remote.sh
+curl -fsSLO https://raw.githubusercontent.com/TheQuietBlock/shipyard/main/setup_remote.sh
 less setup_remote.sh
 bash setup_remote.sh
 ```
@@ -190,20 +188,25 @@ as possible:
   `VERBOSE_LOGGING=false` on fr24.
 - **`tmpfs` for `/var/log`** on every feeder, so in-container logs never touch
   the card at all.
-- **`MAX_GLOBE_HISTORY=7`** trims aircraft trace retention. `globe_history` is
-  the busiest writer in the stack.
+- **`GRAPHS1090_REDUCE_IO=true`** keeps the graphs1090 RRD data in `/run`
+  (tmpfs) and flushes one archive (about 8 MB) to disk every 6 hours.
+- **`READSB_WRITE_STATE_ONLY_ON_EXIT=true`** keeps readsb from writing its
+  state to disk continuously.
+- **`MAX_GLOBE_HISTORY=7`** limits history retention to 7 days.
 
 Two writers are deliberately left alone, because disabling them costs you real
 features:
 
-- `graphs1090` writes RRD data to `/opt/adsb/ultrafeeder/graphs1090` roughly
-  every minute. You can move it to a tmpfs, but you lose all history on reboot.
-- `globe_history` still writes traces. `READSB_ENABLE_TRACES=false` and
-  `READSB_ENABLE_HEATMAP=false` would stop it, at the cost of the heatmap and
-  replay features on the map.
+- `graphs1090` flushes to `/opt/adsb/ultrafeeder/graphs1090` every 6 hours,
+  about 32 MB per day. A crash or power cut loses at most the last 6 hours of
+  graphs.
+- `globe_history` gets one small heatmap file every 30 minutes, well under
+  1 MB per day. `READSB_ENABLE_HEATMAP=false` would stop it, at the cost of the
+  heatmap and replay features on the map.
 
-If you want to be properly safe about it, put `/opt/adsb` on an external SSD or
-USB stick — that is a bigger win than any of the tuning above.
+Measured in December 2026, the host OS (apt caches, ClamAV updates, journald)
+writes more than the containers do. Moving only `/opt/adsb` to an SSD therefore
+saves little; moving the whole OS to an SSD is the real fix.
 
 ## 🔒 Security
 
@@ -211,21 +214,13 @@ Upstream ships no hardening keys, so what is here is this repo's own:
 
 - `no-new-privileges:true` and capped `json-file` logging (5m × 2) on all services.
 - `cap_drop: [ALL]` everywhere. The s6-based feeders add back only `CHOWN`,
-  `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID` and `KILL`; `portainer_agent`
-  needs none.
+  `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID` and `KILL`.
 - `mem_limit` and `pids_limit` on every service (tmpfs mounts count against
   the memory limit, so ultrafeeder gets 1g).
 - `read_only` is deliberately not set: every feeder writes its config into
-  `/etc` at start-up, and the Portainer agent writes its TLS cert next to its
-  binary. Both fail on a read-only root filesystem.
-- The feeder images ship their own `HEALTHCHECK`; the agent image has no shell,
-  so it has none.
-- `portainer_agent` exposes port `9001` only (configured via external
-  `/etc/portainer-agent/agent.env`). Restrict `9001` at the host firewall to
-  the Portainer server IP only.
-- `portainer_agent` mounts `/var/run/docker.sock`, which is equivalent to root
-  on this host. That is inherent to what it does; keep it off the public
-  internet.
+  `/etc` at start-up and fails on a read-only root filesystem.
+- The feeder images ship their own `HEALTHCHECK`.
+- No container mounts the Docker socket.
 - There is no watchtower: images are digest-pinned and updated by hand with
   `update-pins.sh`, so an always-on container holding the Docker socket added
   risk for no benefit. `UPDATE_TAR1090=false` keeps ultrafeeder from

@@ -41,7 +41,13 @@ chmod +x "$HOME/update_shipyard.sh"
 echo "==> Note: unattended daily git-pull cronjob is no longer registered."
 echo "    Review changes and run $HOME/update_shipyard.sh manually to update."
 # Remove any previously installed unattended update cronjob.
-(crontab -l 2>/dev/null | grep -v 'update_shipyard.sh' || true) | crontab -
+# Only touch the crontab when there is something to remove, and back it up first.
+if crontab -l 2>/dev/null | grep -q 'update_shipyard.sh'; then
+    CRON_BACKUP="$HOME/crontab.bak-$(date +%Y%m%d-%H%M%S)"
+    crontab -l > "$CRON_BACKUP"
+    echo "    Old crontab saved to $CRON_BACKUP"
+    (grep -v 'update_shipyard.sh' "$CRON_BACKUP" || true) | crontab -
+fi
 echo "    Also check for root-level auto-update jobs and timers, and remove them:"
 echo "      sudo crontab -l; ls /etc/cron.d /etc/cron.daily /etc/cron.hourly"
 echo "      systemctl list-timers --all"

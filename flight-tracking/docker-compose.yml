@@ -31,7 +31,7 @@ services:
     mem_limit: 1g
     pids_limit: 512
     device_cgroup_rules:
-      - 'c 189:* rwm'
+      - 'c 189:* rw'
     ports:
       - 8080:80               # to expose the web interface
     environment:
@@ -138,7 +138,7 @@ services:
     ports:
       - 8754:8754
     environment:
-      - TZ=${FEEDER_TZ}
+      # No TZ: fr24feed requires GMT and ignores it.
       - BEASTHOST=ultrafeeder
       - FR24KEY=${FR24_SHARING_KEY}
       - MLAT=no
@@ -163,9 +163,7 @@ services:
       - TZ=${FEEDER_TZ}
       - BEASTHOST=ultrafeeder
       - FEEDER_ID=${FLIGHTAWARE_FEEDER_ID}
-      - LAT=${FEEDER_LAT}
-      - LON=${FEEDER_LONG}
-      - ALT=${FEEDER_ALT_M}m
+      # Location comes from the FlightAware My ADS-B page, not from here.
     tmpfs:
       - /var/log
       # /run on tmpfs: s6 state and decoder JSON stay off the SD card
@@ -221,31 +219,3 @@ services:
       - /var/log
       # /run on tmpfs: s6 state and decoder JSON stay off the SD card
       - /run:exec,size=64M
-
-  portainer_agent:
-    image: portainer/agent:3.2.0@sha256:8ac0fe2c450afccae8e4d61faaf3fd2709b5dd89b1ceb1346c8228eba9239fdf
-    container_name: portainer_agent
-    restart: always
-    logging: *default-logging
-    security_opt:
-      - no-new-privileges:true
-    # Needs no capabilities: it reaches the Docker API via the socket as uid 0.
-    # read_only is not possible: it writes a fresh self-signed cert.pem into
-    # /app (next to its binary) on every start. No shell in the image, so no
-    # healthcheck - monitor it from Portainer on Pandora instead.
-    cap_drop: [ALL]
-    mem_limit: 128m
-    pids_limit: 128
-
-    ports:
-      - "9001:9001"
-
-    env_file:
-      - /etc/portainer-agent/agent.env
-
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - /var/lib/docker/volumes:/var/lib/docker/volumes
-
-    networks:
-      - default

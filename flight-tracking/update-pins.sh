@@ -16,7 +16,7 @@ grep -oE '^\s*image:\s*\S+' "$COMPOSE" | awk '{print $2}' | sort -u | while read
     echo "==> $tagged"
     docker pull -q "$tagged" >/dev/null
     digest=$(docker image inspect "$tagged" --format '{{join .RepoDigests "\n"}}' \
-        | grep -F "$repo@" | head -1 | cut -d@ -f2)
+        | grep -F "$repo@" | head -1 | cut -d@ -f2 || true)
     if [ -z "$digest" ]; then
         echo "    could not resolve a digest, leaving as is" >&2
         continue
