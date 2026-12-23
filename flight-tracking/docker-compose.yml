@@ -235,10 +235,15 @@ services:
     mem_limit: 1g
     pids_limit: 256
     # Planefence needs a writable config, so copy the read-only one into tmpfs.
+    # Its web page only accepts a location from that file, so add it there.
     entrypoint:
       - /bin/sh
       - -c
-      - cp /planefence.config /usr/share/planefence/persist/planefence.config && exec /init
+      - |
+        cfg=/usr/share/planefence/persist/planefence.config
+        cp /planefence.config "$$cfg" &&
+        printf '\nFEEDER_LAT=%s\nFEEDER_LON=%s\n' "$$FEEDER_LAT" "$$FEEDER_LONG" >> "$$cfg" &&
+        exec /init
     ports:
       # Port 9999 (settings page, no login) is deliberately not published.
       - 8088:80
