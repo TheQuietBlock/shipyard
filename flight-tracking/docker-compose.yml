@@ -8,6 +8,15 @@ x-logging: &default-logging
     max-size: "5m"
     max-file: "2"
 
+# Feeders run as root under s6-overlay, so drop every capability and add back
+# only what s6 init needs (chown/chmod of runtime dirs, privilege drop to
+# service users, signalling child processes). Tested: all feeders stay
+# healthy. read_only is NOT used: every feeder renders its config into /etc
+# at start-up (fr24feed.ini, piaware.conf, rbfeeder.ini) and fails without it.
+x-feeder-caps: &feeder-caps
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL]
+
 services:
 
   ultrafeeder:
@@ -18,6 +27,9 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    <<: *feeder-caps
+    mem_limit: 1g
+    pids_limit: 512
     device_cgroup_rules:
       - 'c 189:* rwm'
     ports:
@@ -120,6 +132,9 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    <<: *feeder-caps
+    mem_limit: 256m
+    pids_limit: 256
     ports:
       - 8754:8754
     environment:
@@ -141,6 +156,9 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    <<: *feeder-caps
+    mem_limit: 256m
+    pids_limit: 256
     environment:
       - TZ=${FEEDER_TZ}
       - BEASTHOST=ultrafeeder
@@ -162,6 +180,9 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    <<: *feeder-caps
+    mem_limit: 256m
+    pids_limit: 256
     environment:
       - TZ=${FEEDER_TZ}
       - BEASTHOST=ultrafeeder
@@ -185,6 +206,9 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    <<: *feeder-caps
+    mem_limit: 256m
+    pids_limit: 256
     ports:
       - 30053:30053
     environment:
@@ -198,23 +222,6 @@ services:
       # /run on tmpfs: s6 state and decoder JSON stay off the SD card
       - /run:exec,size=64M
 
-  watchtower:
-    image: nickfedor/watchtower:latest@sha256:9d46211c4dcdb089b8a7e5245feb4be86e5c7c8ea099c13366cbd73db46106b6
-    container_name: watchtower
-    restart: unless-stopped
-    logging: *default-logging
-    security_opt:
-      - no-new-privileges:true
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    environment:
-      - TZ=${FEEDER_TZ}
-      - WATCHTOWER_CLEANUP=true
-      - WATCHTOWER_INCLUDE_RESTARTING=true
-      - WATCHTOWER_MONITOR_ONLY=true
-      - WATCHTOWER_NO_STARTUP_MESSAGE=true
-      - WATCHTOWER_SCHEDULE=0 0 4 * * *
-
   portainer_agent:
     image: portainer/agent:3.2.0@sha256:8ac0fe2c450afccae8e4d61faaf3fd2709b5dd89b1ceb1346c8228eba9239fdf
     container_name: portainer_agent
@@ -222,6 +229,13 @@ services:
     logging: *default-logging
     security_opt:
       - no-new-privileges:true
+    # Needs no capabilities: it reaches the Docker API via the socket as uid 0.
+    # read_only is not possible: it writes a fresh self-signed cert.pem into
+    # /app (next to its binary) on every start. No shell in the image, so no
+    # healthcheck - monitor it from Portainer on Pandora instead.
+    cap_drop: [ALL]
+    mem_limit: 128m
+    pids_limit: 128
 
     ports:
       - "9001:9001"
