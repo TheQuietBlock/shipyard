@@ -4,7 +4,7 @@
 set -euo pipefail
 umask 077
 
-REPO_URL="git@github.com:TheQuietBlock/Shipyard.git"
+REPO_URL="git@github.com:TheQuietBlock/shipyard.git"
 REPO_DIR="$HOME/git/shipyard"
 STACK_DIR="$REPO_DIR/flight-tracking"
 
@@ -42,6 +42,9 @@ echo "==> Note: unattended daily git-pull cronjob is no longer registered."
 echo "    Review changes and run $HOME/update_shipyard.sh manually to update."
 # Remove any previously installed unattended update cronjob.
 (crontab -l 2>/dev/null | grep -v 'update_shipyard.sh' || true) | crontab -
+echo "    Also check for root-level auto-update jobs and timers, and remove them:"
+echo "      sudo crontab -l; ls /etc/cron.d /etc/cron.daily /etc/cron.hourly"
+echo "      systemctl list-timers --all"
 
 echo "==> Checking configuration"
 if [ ! -f "$STACK_DIR/.env" ]; then
@@ -55,7 +58,8 @@ else
 fi
 
 echo "==> Installing RTL-SDR udev rules"
-sudo cp "$STACK_DIR/60-rtl-sdr.rules" /etc/udev/rules.d/
+# install -m 0644: with umask 077 above, a plain cp would leave the rule 0600.
+sudo install -o root -g root -m 0644 "$STACK_DIR/60-rtl-sdr.rules" /etc/udev/rules.d/60-rtl-sdr.rules
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 
